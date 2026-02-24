@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chisur Academy | Daily Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #ffffff;
+            --bg-secondary: #f8f9fa;
+            --fg: #1a1a1f;
+            --muted: #6b6b7a;
+            --accent: #ff6b35;
+            --accent-glow: rgba(255, 107, 53, 0.15);
+            --card: #ffffff;
+            --border: #e5e5ea;
+            --success: #22c55e;
+            --success-bg: rgba(34, 197, 94, 0.1);
+            --error: #ef4444;
+            --error-bg: rgba(239, 68, 68, 0.1);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .font-serif { font-family: 'Instrument Serif', serif; }
+
+        .bg-pattern {
+            position: fixed;
+            inset: 0;
+            background-image: 
+                radial-gradient(ellipse 80% 50% at 50% -20%, rgba(255, 107, 53, 0.1), transparent),
+                radial-gradient(ellipse 60% 40% at 80% 100%, rgba(255, 107, 53, 0.08), transparent);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .grid-overlay {
+            position: fixed;
+            inset: 0;
+            background-image: 
+                linear-gradient(rgba(0,0,0,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,0,0,0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .quiz-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+        }
+
+        @media (hover: hover) {
+            .quiz-card:hover {
+                border-color: rgba(255, 107, 53, 0.3);
+                box-shadow: 0 0 30px rgba(255, 107, 53, 0.08);
+            }
+        }
+
+        .option-btn {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .option-btn::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, var(--accent-glow), transparent);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        @media (hover: hover) {
+            .option-btn:hover:not(:disabled) {
+                border-color: var(--accent);
+                transform: translateX(4px);
+                background: #fff;
+            }
+            .option-btn:hover::before { opacity: 1; }
+        }
+
+        .option-btn.selected {
+            border-color: var(--accent);
+            background: rgba(255, 107, 53, 0.1);
+        }
+
+        .option-btn.review-correct {
+            border-color: var(--success);
+            background: var(--success-bg);
+        }
+
+        .option-btn.review-wrong {
+            border-color: var(--error);
+            background: var(--error-bg);
+        }
+
+        .progress-bar {
+            background: var(--border);
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            background: linear-gradient(90deg, var(--accent), #ff8f65);
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .fade-in { animation: fadeIn 0.5s ease forwards; }
+        .slide-up { animation: slideUp 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .score-reveal {
+            animation: scoreReveal 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+
+        @keyframes scoreReveal {
+            0% { transform: scale(0.5); opacity: 0; }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .timer-warning {
+            color: var(--error);
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.05); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        .focus-ring:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        .stagger-1 { animation-delay: 0.1s; opacity: 0; }
+        .stagger-2 { animation-delay: 0.2s; opacity: 0; }
+        .stagger-3 { animation-delay: 0.3s; opacity: 0; }
+        
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-secondary); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <div class="bg-pattern"></div>
+    <div class="grid-overlay"></div>
+    
+    <div class="relative z-10 min-h-screen flex flex-col">
+        <!-- Header -->
+        <header class="border-b border-[--border] bg-[--bg]/80 backdrop-blur-xl sticky top-0 z-50">
+            <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+                
+                <div class="flex items-center gap-1 sm:gap-2">
+                    <button id="backBtnHeader" onclick="goHome()" class="hidden p-2 rounded-lg text-[--muted] hover:text-[--fg] hover:bg-[--bg-secondary] transition-all focus-ring" aria-label="Back to Home">
+                        <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                        </svg>
+                    </button>
+
+                    <button id="homeLogoBtn" onclick="goHome()" class="flex items-center gap-2 sm:gap-3 hover:opacity-80 transition-opacity focus-ring rounded-lg" aria-label="Go to Home">
+                        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg overflow-hidden flex items-center justify-center bg-[--bg-secondary] border border-[--border]">
+                            <img src="https://z-cdn-media.chatglm.cn/files/860e23eb-0854-488c-9c2d-7057056263ee.png?auth_key=1871674731-7b44bff3d87b42e4a606c7266306f14b-0-4db78c5284d24ad3f3fee715e21d3ee7" alt="Chisur Academy Logo" class="w-full h-full object-cover">
+                        </div>
+                        <div class="text-left">
+                            <h1 class="text-sm sm:text-base md:text-lg font-semibold tracking-tight">Chisur Academy</h1>
+                            <p class="hidden sm:block text-xs text-[--muted]">Jaintia Hills</p>
+                        </div>
+                    </button>
+                </div>
+                
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div id="timerContainer" class="hidden items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-[--bg-secondary] border border-[--border]">
+                        <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[--muted]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span id="timerDisplay" class="font-mono text-sm sm:text-base font-medium text-[--fg]">10:00</span>
+                    </div>
+                    <div class="hidden md:block text-right">
+                        <p class="text-sm text-[--muted]">Daily Quiz - Chisur Academy</p>
+                        <p class="text-xs text-[--accent]">24 February 2026</p>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-grow w-full max-w-4xl lg:max-w-5xl mx-auto px-4 py-6 sm:py-8 md:py-10">
+            
+            <!-- Start Screen -->
+            <div id="startScreen" class="text-center py-4 sm:py-8">
+                <div class="mb-6 sm:mb-8 slide-up stagger-1">
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 mx-auto rounded-2xl overflow-hidden border-2 border-[--border] shadow-lg bg-white">
+                        <img src="https://z-cdn-media.chatglm.cn/files/860e23eb-0854-488c-9c2d-7057056263ee.png?auth_key=1871674731-7b44bff3d87b42e4a606c7266306f14b-0-4db78c5284d24ad3f3fee715e21d3ee7" alt="Chisur Academy Logo" class="w-full h-full object-cover">
+                    </div>
+                </div>
+
+                <p class="text-[--muted] text-xs sm:text-sm uppercase tracking-widest mb-3 sm:mb-4 slide-up stagger-1">Test Your Knowledge</p>
+                <h2 class="font-serif text-4xl sm:text-5xl md:text-6xl lg:text-7xl mb-4 sm:mb-6 slide-up stagger-2">Daily Quiz - Chisur Academy</h2>
+                
+                <p class="text-[--muted] text-base sm:text-lg max-w-md mx-auto mb-6 sm:mb-8 slide-up stagger-3">
+                    Challenge yourself with today's Current Affairs, General Studies, and General Awareness questions.
+                </p>
+                
+                <div class="bg-[--bg-secondary] border border-[--border] rounded-lg sm:rounded-xl p-3 sm:p-4 max-w-md mx-auto mb-8 sm:mb-12 slide-up stagger-3">
+                    <p class="text-xs sm:text-sm text-[--muted]">Time limits vary: <span class="text-[--accent] font-semibold">10, 9, or 8 minutes</span></p>
+                </div>
+
+                <!-- Category Selection -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 max-w-3xl mx-auto mb-8 sm:mb-12">
+                    <button onclick="selectCategory('current')" class="quiz-card rounded-lg sm:rounded-xl p-5 sm:p-6 text-left focus-ring slide-up stagger-1">
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-[--accent]/10 flex items-center justify-center mb-3 sm:mb-4">
+                            <svg class="w-5 h-5 sm:w-6 sm:h-6 text-[--accent]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"/>
+                            </svg>
+                        </div>
+                        <h3 class="font-semibold text-base sm:text-lg mb-1">Current Affairs</h3>
+                        <p class="text-xs sm:text-sm text-[--muted]">10 Questions • 10 Min</p>
+                    </button>
+                    
+                    <button onclick="selectCategory('studies')" class="quiz-card rounded-lg sm:rounded-xl p-5 sm:p-6 text-left focus-ring slide-up stagger-2">
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-[--accent]/10 flex items-center justify-center mb-3 sm:mb-4">
+                            <svg class="w-5 h-5 sm:w-6 sm:h-6 text-[--accent]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998a12.078 12.078 0 01.665-6.479L12 14z"/>
+                            </svg>
+                        </div>
+                        <h3 class="font-semibold text-base sm:text-lg mb-1">General Studies</h3>
+                        <p class="text-xs sm:text-sm text-[--muted]">9 Questions • 9 Min</p>
+                    </button>
+                    
+                    <button onclick="selectCategory('awareness')" class="quiz-card rounded-lg sm:rounded-xl p-5 sm:p-6 text-left focus-ring slide-up stagger-3 md:col-span-2 lg:col-span-1">
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-[--accent]/10 flex items-center justify-center mb-3 sm:mb-4">
+                            <svg class="w-5 h-5 sm:w-6 sm:h-6 text-[--accent]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                        </div>
+                        <h3 class="font-semibold text-base sm:text-lg mb-1">General Awareness</h3>
+                        <p class="text-xs sm:text-sm text-[--muted]">8 Questions • 8 Min</p>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quiz Screen -->
+            <div id="quizScreen" class="hidden">
+                <div class="mb-4 sm:mb-6">
+                    <button onclick="goHome()" class="flex items-center gap-2 text-[--muted] hover:text-[--accent] transition-colors group focus-ring rounded-lg p-1 -ml-1">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                        </svg>
+                        <span class="font-medium text-xs sm:text-sm uppercase tracking-wider">Back to Categories</span>
+                    </button>
+                </div>
+
+                <div class="mb-6 sm:mb-8">
+                    <div class="flex items-center justify-between mb-2 sm:mb-3">
+                        <span id="categoryLabel" class="text-xs sm:text-sm font-medium text-[--accent]">Current Affairs</span>
+                        <span class="text-xs sm:text-sm text-[--muted]"><span id="currentQ">1</span> of <span id="totalQ">10</span></span>
+                    </div>
+                    <div class="progress-bar h-1 rounded-full">
+                        <div id="progressFill" class="progress-fill h-full rounded-full" style="width: 10%"></div>
+                    </div>
+                </div>
+
+                <div class="quiz-card rounded-xl sm:rounded-2xl p-5 sm:p-6 md:p-8 mb-4 sm:mb-6">
+                    <p id="questionNumber" class="text-[10px] sm:text-xs uppercase tracking-widest text-[--muted] mb-3 sm:mb-4">Question 01</p>
+                    <h3 id="questionText" class="text-base sm:text-lg md:text-xl font-medium leading-relaxed mb-5 sm:mb-8"></h3>
+                    
+                    <div id="optionsContainer" class="space-y-2 sm:space-y-3" role="radiogroup" aria-label="Answer options">
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <button id="prevBtn" onclick="prevQuestion()" class="px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg border border-[--border] text-[--muted] hover:text-[--fg] hover:border-[--fg] transition-all focus-ring disabled:opacity-30 disabled:cursor-not-allowed text-sm sm:text-base" disabled>
+                        Previous
+                    </button>
+                    <button id="nextBtn" onclick="nextQuestion()" class="px-6 sm:px-8 py-2.5 sm:py-3 rounded-lg bg-[--accent] text-white font-medium hover:bg-[#ff8050] transition-all focus-ring disabled:opacity-30 disabled:cursor-not-allowed text-sm sm:text-base" disabled>
+                        Next
+                    </button>
+                </div>
+            </div>
+
+            <!-- Result Screen -->
+            <div id="resultScreen" class="hidden py-4 sm:py-8">
+                <div class="mb-4 sm:mb-6">
+                    <button onclick="goHome()" class="flex items-center gap-2 text-[--muted] hover:text-[--accent] transition-colors group focus-ring rounded-lg p-1 -ml-1">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                        </svg>
+                        <span class="font-medium text-xs sm:text-sm uppercase tracking-wider">Back to Categories</span>
+                    </button>
+                </div>
+
+                <div class="text-center mb-8 sm:mb-12">
+                    <div id="resultHeader" class="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-[--accent]/10 text-[--accent] text-xs sm:text-sm mb-6 sm:mb-8">
+                        <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span id="resultStatusText">Quiz Completed</span>
+                    </div>
+                    
+                    <div class="score-reveal mb-6 sm:mb-8">
+                        <p class="text-[--muted] text-sm sm:text-base mb-1 sm:mb-2">Your Score</p>
+                        <p class="font-serif text-6xl sm:text-7xl md:text-8xl lg:text-9xl">
+                            <span id="scoreValue">0</span><span class="text-[--muted] text-2xl sm:text-3xl">/<span id="totalMarks">10</span></span>
+                        </p>
+                    </div>
+
+                    <div id="scoreMessage" class="text-base sm:text-lg md:text-xl text-[--muted] mb-6 sm:mb-8"></div>
+
+                    <div class="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center px-4 sm:px-0">
+                        <button onclick="restartQuiz()" class="px-6 sm:px-8 py-3 sm:py-4 rounded-lg sm:rounded-xl bg-[--accent] text-white font-medium hover:bg-[#ff8050] transition-all focus-ring text-sm sm:text-base">
+                            Try Again
+                        </button>
+                        <button onclick="goHome()" class="px-6 sm:px-8 py-3 sm:py-4 rounded-lg sm:rounded-xl border border-[--border] text-[--fg] font-medium hover:border-[--fg] transition-all focus-ring text-sm sm:text-base">
+                            Back to Home
+                        </button>
+                    </div>
+                </div>
+
+                <div class="border-t border-[--border] pt-8 sm:pt-12 mt-8 sm:mt-12">
+                    <h3 class="font-serif text-2xl sm:text-3xl mb-1 sm:mb-2">Review Your Answers</h3>
+                    <p class="text-[--muted] text-sm sm:text-base mb-6 sm:mb-8">Check the correct answers and explanations below.</p>
+                    
+                    <div id="reviewContainer" class="space-y-4 sm:space-y-6">
+                    </div>
+                </div>
+            </div>
+        </main>
+        
+        <!-- Footer -->
+        <footer class="border-t border-[--border] py-4 text-center text-xs text-[--muted] bg-[--bg]/50 mt-auto">
+            © <span id="footerYear"></span> Chisur Academy, Jaintia Hills. All rights reserved.
+        </footer>
+    </div>
+
+    <script>
+        // ==========================================
+        // QUIZ DATA
+        // ==========================================
+        const quizData = {
+            current: {
+                name: "Current Affairs",
+                timeLimit: 600, // 10 minutes
+                questions: [
+                    { 
+                        q: "The Our Lady of Grace Cathedral, recently honoured at the 2025 UNESCO Asia-Pacific Awards, is located in which district of Maharashtra?", 
+                        options: ["Thane", "Palghar", "Raigad", "Ratnagiri"], 
+                        correct: 1 
+                    },
+                    { 
+                        q: "Who was named Business Leader of the Year at the 2026 Managing India Awards organised by AIMA?", 
+                        options: ["Sunil Bharti Mittal", "V Vaidyanathan", "Karan Adani", "Harsh Mariwala"], 
+                        correct: 2 
+                    },
+                    { 
+                        q: "NIELIT signed an MoU with which state government to establish India’s first dedicated Quantum and AI University campus?", 
+                        options: ["Karnataka", "Tamil Nadu", "Telangana", "Andhra Pradesh"], 
+                        correct: 3 
+                    },
+                    { 
+                        q: "Recently, India has signed an MoU with which country to enhance cooperation in the MSME sector in February 2026?", 
+                        options: ["South Africa", "Brazil", "Japan", "Germany"], 
+                        correct: 1 
+                    },
+                    { 
+                        q: "Which edition of the Zomi National Day was celebrated in Churachandpur, Manipur in 2026, highlighting the cultural identity and unity of the Zomi community?", 
+                        options: ["75th", "76th", "77th", "78th"], 
+                        correct: 3 
+                    },
+                    { 
+                        q: "Which Union Minister launched the Vibrant Village Programme-II (VVP-II) in Nathanupr village, Cachar district, Assam?", 
+                        options: ["Amit Shah", "Nitin Gadkari", "Rajnath Singh", "Piyush Goyal"], 
+                        correct: 0 
+                    },
+                    { 
+                        q: "Which bird species has become the first to be infected with H5 avian influenza in any Australian territory?", 
+                        options: ["Emperor Penguin", "King Penguin", "Gentoo Penguin", "Adélie Penguin"], 
+                        correct: 2 
+                    },
+                    { 
+                        q: "India has recently assumed the chairmanship of which maritime forum?", 
+                        options: ["Indian Ocean Rim Association", "Bay of Bengal Initiative", "ASEAN Maritime Forum", "Indian Ocean Naval Symposium"], 
+                        correct: 3 
+                    },
+                    { 
+                        q: "What is India’s rank in the Global AI Brain Race Report 2026?", 
+                        options: ["Fourth", "Fifth", "Sixth", "Seventh"], 
+                        correct: 2 
+                    },
+                    { 
+                        q: "Which Indian film won the Best Children’s & Family Film at the 79th BAFTA Awards (2026)?", 
+                        options: ["Boong", "Sentimental Value", "I Swear", "My Father’s Shadow"], 
+                        correct: 0 
+                    }
+                ]
+            },
+            studies: {
+                name: "General Studies",
+                timeLimit: 540, // 9 minutes
+                questions: [
+  {
+    q: "Which of the following statements is true?\nI. Decantation is the process of separation of liquid from solid.\nII. Rusting is a zinc oxide.\nSelect the correct option.",
+    options: ["Only I", "Only II", "Both I & II", "Neither I nor II"],
+    correct: 0
+  },
+  {
+    q: "Which of the following statements is true?\nI. Oxidation process by which electric current is passed through a substance to effect a chemical change.\nII. Precipitation is any product of the condensation of atmospheric water vapour.\nSelect the correct option.",
+    options: ["Only I", "Only II", "Both I & II", "Neither I nor II"],
+    correct: 1
+  },
+  {
+    q: "Which of the following statements is true?\nI. Redox reactions are oxidation-reduction chemical reactions.\nII. Salt (NaCl), sodium chloride, mineral substance of great importance to human and animal health.\nSelect the correct option.",
+    options: ["Only I", "Only II", "Both I & II", "Neither I nor II"],
+    correct: 2
+  },
+  {
+    q: "Which of the following statements is true?\nI. Sulphate ion is a Cation.\nII. Chlorine oxide is not a component of Smog.\nSelect the correct option.",
+    options: ["Only I", "Only II", "Both I & II", "Neither I nor II"],
+    correct: 1
+  },
+  {
+    q: "Which of the following statement is true?\nI. Zinc metal is used for galvanization.\nII. Magnesium Oxide will turn red litmus blue.\nSelect the correct option.",
+    options: ["Only I", "Only II", "Both I & II", "Neither I nor II"],
+    correct: 2
+  },
+  {
+    q: "Which of the following statements is true?\nI. Oxidation is the loss of electrons.\nII. Nitrogen dioxide (NO2) is a reddish-brown pungent gas.\nSelect the correct option.",
+    options: ["Only I", "Only II", "Both I & II", "Neither I nor II"],
+    correct: 2
+  },
+  {
+    q: "Which of the following statements is true?\nI. An exothermic reaction is a chemical reaction that releases energy through light or heat.\nII. Fermentation is a chemical process in which molecules such as glucose are broken down, usually in the absence of oxygen.\nSelect the correct option.",
+    options: ["Only I", "Only II", "Both I & II", "Neither I nor II"],
+    correct: 2
+  },
+  {
+    q: "Which of the following statements is true?\nI. Yeast, any of about 1,500 species of single-celled fungi.\nII. Chlorofluorocarbons (CFCs) are nontoxic, nonflammable chemicals containing atoms.\nSelect the correct option.",
+    options: ["Only I", "Only II", "Both I & II", "Neither I nor II"],
+    correct: 2
+  },
+  {
+    q: "Which of the following statements is true?\nI. Sodium cyanate is the chemical compound with the formula NaSCN.\nII. Methyl isocyanate (MIC) is an organic compound with the molecular formula CH3NCO.\nSelect the correct option.",
+    options: ["Only I", "Only II", "Both I & II", "Neither I nor II"],
+    correct: 1
+  }
+]
+            },
+            awareness: {
+                name: "General Awareness",
+                timeLimit: 480, // 8 minutes
+                questions: [
+  {
+    q: "White Humpback ‘Māhina’ wins Grand Prize at World Nature Photography Awards 2026. In context to award and honors tell us, which one of the following books was declared winner of the 2021 International Booker Prize?",
+    options: [
+      "A Night All Blood is Black",
+      "The Dangers of Smoking in Bed",
+      "When We Cease to Understand the World",
+      "The War of the Poor"
+    ],
+    correct: 0
+  },
+  {
+    q: "Odisha govt to spend Rs 117 crore on women safety. In context to the same tell us, which of the following act is made to prohibit the practice of dowry?",
+    options: [
+      "Dowry Prohibition Act, 1971",
+      "Dowry Prohibition Act, 1961",
+      "Dowry Prohibition Act, 1951",
+      "Dowry Prohibition Act, 1967"
+    ],
+    correct: 1
+  },
+  {
+    q: "Centre hikes sugarcane price by 4.41% to ₹355 per quintal for 2025-26. In context to the same tell us, which is the main cash crop of Bihar?",
+    options: ["Rubber", "Sugarcane", "Tea", "None of the above"],
+    correct: 1
+  },
+  {
+    q: "Asia’s largest tribal fest, Sammakka-Saralamma Jatara, begins in Telangana. In context to the same tell us, the custom of Dapa is famous among which tribe?",
+    options: ["Bhil", "Gond", "Korku", "None of the above"],
+    correct: 0
+  },
+  {
+    q: "India emerges as world’s second-largest road network with 6.7 million km coverage. In context to the same tell us, what is the rank of India’s road system in the world?",
+    options: ["5th", "4th", "2nd", "6th"],
+    correct: 2
+  },
+  {
+    q: "Recently, the Prime Minister of India extended his wishes to the people of Mizoram on its Statehood Day (20th February).\nConsider the following statements –\n(1) Mizoram has been designated as a “tribal area” under the Sixth Schedule.\n(2) The formalization of Mizoram State took place on 20th February 1960.\n(3) The Mizo Hills area became the Lushai Hills district within Assam.\nWhich of the above is/are correct?",
+    options: [
+      "Only (1) and (3)",
+      "Only (1) and (2)",
+      "Only (2) and (3)",
+      "None of the above"
+    ],
+    correct: 0
+  },
+  {
+    q: "Recently, the Prime Minister of India extended his wishes to the people of Arunachal Pradesh on Statehood Day.\nConsider the following statements –\n(1) In 1914, the Shimla Treaty established the boundary between Tibet and NEFA.\n(2) Before 1962, Arunachal Pradesh was under Mizoram’s constitutional jurisdiction.\n(3) Arunachal Pradesh attained full statehood on 20th February 1987.\nWhich of the above is/are correct?",
+    options: [
+      "Only (1) and (3)",
+      "Only (1) and (2)",
+      "Only (2) and (3)",
+      "None of the above"
+    ],
+    correct: 0
+  },
+  {
+    q: "“Badhna Hai Toh Yahan Judna Hai” campaign launched to accelerate India’s digital skilling movement.\nWhich of the following is/are the aim/aims of “Digital India” Plan of the Government of India?\n(1) Formation of India’s own Internet companies like China did.\n(2) Establish a policy framework to encourage overseas multinational corporations that collect Big Data to build their large data centers within our national geographic boundaries.\n(3) Connect many of our villages to the Internet and bring Wi-Fi to many schools, public places and major tourist centers.\nWhich of the above is/are correct?",
+    options: ["Only (1)", "Only (1) and (2)", "Only (3)", "None of the above"],
+    correct: 2
+  }
+]
+            }
+        };
+
+        // State
+        let currentCategory = null;
+        let currentQuestionIndex = 0;
+        let userAnswers = [];
+        let score = 0;
+        
+        // Timer State
+        let timerInterval = null;
+        let timeRemaining = 0;
+
+        // DOM Elements
+        const startScreen = document.getElementById('startScreen');
+        const quizScreen = document.getElementById('quizScreen');
+        const resultScreen = document.getElementById('resultScreen');
+        const backBtnHeader = document.getElementById('backBtnHeader');
+        const timerContainer = document.getElementById('timerContainer');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const categoryLabel = document.getElementById('categoryLabel');
+        const currentQEl = document.getElementById('currentQ');
+        const totalQEl = document.getElementById('totalQ');
+        const progressFill = document.getElementById('progressFill');
+        const questionNumber = document.getElementById('questionNumber');
+        const questionText = document.getElementById('questionText');
+        const optionsContainer = document.getElementById('optionsContainer');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const scoreValue = document.getElementById('scoreValue');
+        const scoreMessage = document.getElementById('scoreMessage');
+        const totalMarks = document.getElementById('totalMarks');
+        const reviewContainer = document.getElementById('reviewContainer');
+        const resultStatusText = document.getElementById('resultStatusText');
+
+        function startTimer(duration) {
+            timeRemaining = duration;
+            updateTimerDisplay();
+            timerContainer.classList.remove('hidden');
+            timerContainer.classList.add('flex');
+
+            timerInterval = setInterval(() => {
+                timeRemaining--;
+                updateTimerDisplay();
+
+                if (timeRemaining <= 0) {
+                    clearInterval(timerInterval);
+                    handleTimeUp();
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function resetTimer() {
+            stopTimer();
+            timerContainer.classList.add('hidden');
+            timerContainer.classList.remove('flex');
+            timerDisplay.classList.remove('timer-warning');
+        }
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(timeRemaining / 60);
+            const seconds = timeRemaining % 60;
+            
+            const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            timerDisplay.textContent = formattedTime;
+
+            if (timeRemaining <= 60) {
+                timerDisplay.classList.add('timer-warning');
+            } else {
+                timerDisplay.classList.remove('timer-warning');
+            }
+        }
+
+        function handleTimeUp() {
+            alert("Time's up! The quiz will be submitted automatically.");
+            showResults();
+        }
+
+        function goHome() {
+            resetTimer();
+            currentCategory = null;
+            currentQuestionIndex = 0;
+            userAnswers = [];
+            score = 0;
+
+            startScreen.classList.remove('hidden');
+            startScreen.classList.add('fade-in');
+            
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            
+            backBtnHeader.classList.add('hidden');
+            
+            window.scrollTo(0, 0);
+        }
+
+        function selectCategory(category) {
+            currentCategory = category;
+            currentQuestionIndex = 0;
+            userAnswers = new Array(quizData[category].questions.length).fill(null);
+            score = 0;
+
+            startScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            quizScreen.classList.add('fade-in');
+
+            backBtnHeader.classList.remove('hidden');
+            categoryLabel.textContent = quizData[category].name;
+            totalQEl.textContent = quizData[category].questions.length;
+
+            startTimer(quizData[category].timeLimit);
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            const questions = quizData[currentCategory].questions;
+            const question = questions[currentQuestionIndex];
+
+            currentQEl.textContent = currentQuestionIndex + 1;
+            const progressPercent = ((currentQuestionIndex + 1) / questions.length) * 100;
+            progressFill.style.width = progressPercent + '%';
+
+            questionNumber.textContent = `Question ${String(currentQuestionIndex + 1).padStart(2, '0')}`;
+            questionText.innerHTML = question.q;
+
+            optionsContainer.innerHTML = '';
+            question.options.forEach((option, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn w-full text-left px-4 sm:px-6 py-3 sm:py-4 rounded-lg sm:rounded-xl flex items-center gap-3 sm:gap-4 focus-ring text-sm sm:text-base';
+                btn.setAttribute('role', 'radio');
+                btn.setAttribute('aria-checked', userAnswers[currentQuestionIndex] === index ? 'true' : 'false');
+                
+                const isSelected = userAnswers[currentQuestionIndex] === index;
+                if (isSelected) btn.classList.add('selected');
+
+                btn.innerHTML = `
+                    <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-md sm:rounded-lg border border-[--border] flex items-center justify-center text-xs sm:text-sm font-medium shrink-0 ${isSelected ? 'bg-[--accent] border-[--accent] text-white' : ''}">
+                        ${String.fromCharCode(65 + index)}
+                    </span>
+                    <span class="relative z-10">${option}</span>
+                `;
+
+                btn.onclick = () => selectOption(index);
+                optionsContainer.appendChild(btn);
+            });
+
+            prevBtn.disabled = currentQuestionIndex === 0;
+            prevBtn.classList.toggle('opacity-30', currentQuestionIndex === 0);
+            
+            if (userAnswers[currentQuestionIndex] !== null) {
+                nextBtn.disabled = false;
+                nextBtn.classList.remove('opacity-30');
+            } else {
+                nextBtn.disabled = true;
+                nextBtn.classList.add('opacity-30');
+            }
+
+            nextBtn.textContent = currentQuestionIndex === questions.length - 1 ? 'Submit' : 'Next';
+        }
+
+        function selectOption(index) {
+            userAnswers[currentQuestionIndex] = index;
+            
+            const buttons = optionsContainer.querySelectorAll('.option-btn');
+            buttons.forEach((btn, i) => {
+                const circle = btn.querySelector('span:first-child');
+                if (i === index) {
+                    btn.classList.add('selected');
+                    btn.setAttribute('aria-checked', 'true');
+                    circle.classList.add('bg-[--accent]', 'border-[--accent]', 'text-white');
+                } else {
+                    btn.classList.remove('selected');
+                    btn.setAttribute('aria-checked', 'false');
+                    circle.classList.remove('bg-[--accent]', 'border-[--accent]', 'text-white');
+                }
+            });
+
+            nextBtn.disabled = false;
+            nextBtn.classList.remove('opacity-30');
+        }
+
+        function nextQuestion() {
+            const questions = quizData[currentCategory].questions;
+            
+            if (currentQuestionIndex === questions.length - 1) {
+                showResults();
+            } else {
+                currentQuestionIndex++;
+                loadQuestion();
+            }
+        }
+
+        function prevQuestion() {
+            if (currentQuestionIndex > 0) {
+                currentQuestionIndex--;
+                loadQuestion();
+            }
+        }
+
+        function showResults() {
+            stopTimer(); 
+            const questions = quizData[currentCategory].questions;
+            
+            score = 0;
+            questions.forEach((q, i) => {
+                if (userAnswers[i] === q.correct) score++;
+            });
+
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+            resultScreen.classList.add('fade-in');
+
+            backBtnHeader.classList.remove('hidden');
+
+            if (timeRemaining <= 0) {
+                resultStatusText.textContent = "Time's Up!";
+            } else {
+                resultStatusText.textContent = "Quiz Completed";
+            }
+
+            scoreValue.textContent = score;
+            totalMarks.textContent = questions.length; 
+
+            const percentage = (score / questions.length) * 100;
+            let message = '';
+            if (percentage >= 90) message = 'Outstanding! You are a true scholar!';
+            else if (percentage >= 70) message = 'Great job! Keep up the excellent work!';
+            else if (percentage >= 50) message = 'Good effort! Room for improvement.';
+            else message = 'Keep learning! Every attempt makes you stronger.';
+            
+            scoreMessage.textContent = message;
+
+            generateReview();
+        }
+
+        function generateReview() {
+            const questions = quizData[currentCategory].questions;
+            reviewContainer.innerHTML = '';
+
+            questions.forEach((q, i) => {
+                const userAnswerIndex = userAnswers[i];
+                const isCorrect = userAnswerIndex === q.correct;
+
+                const card = document.createElement('div');
+                card.className = 'quiz-card rounded-lg sm:rounded-xl p-4 sm:p-6 fade-in';
+                card.style.animationDelay = `${i * 0.05}s`;
+                card.style.opacity = '0';
+
+                let optionsHTML = '';
+                q.options.forEach((opt, optIndex) => {
+                    let optionClass = 'option-btn';
+                    let iconHTML = '';
+
+                    if (optIndex === q.correct) {
+                        optionClass += ' review-correct';
+                        iconHTML = `<svg class="w-4 h-4 sm:w-5 sm:h-5 text-[--success] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>`;
+                    } else if (optIndex === userAnswerIndex && !isCorrect) {
+                        optionClass += ' review-wrong';
+                        iconHTML = `<svg class="w-4 h-4 sm:w-5 sm:h-5 text-[--error] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>`;
+                    } else {
+                        iconHTML = `<span class="w-4 h-4 sm:w-5 sm:h-5"></span>`;
+                    }
+
+                    optionsHTML += `
+                        <div class="${optionClass} px-3 sm:px-4 py-2 sm:py-3 rounded-md sm:rounded-lg flex items-center justify-between pointer-events-none text-sm sm:text-base">
+                            <div class="flex items-center gap-2 sm:gap-3">
+                                <span class="w-5 h-5 sm:w-6 sm:h-6 rounded flex items-center justify-center text-[10px] sm:text-xs font-medium border border-[--border]">
+                                    ${String.fromCharCode(65 + optIndex)}
+                                </span>
+                                <span>${opt}</span>
+                            </div>
+                            ${iconHTML}
+                        </div>
+                    `;
+                });
+
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2 sm:gap-4 mb-3 sm:mb-4">
+                        <p class="text-[10px] sm:text-xs uppercase tracking-widest text-[--muted]">Question ${i + 1}</p>
+                        <span class="px-2 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-medium ${isCorrect ? 'bg-[--success]/10 text-[--success]' : 'bg-[--error]/10 text-[--error]'}">
+                            ${isCorrect ? 'Correct' : 'Incorrect'}
+                        </span>
+                    </div>
+                    <p class="text-base sm:text-lg font-medium mb-3 sm:mb-4">${q.q}</p>
+                    <div class="space-y-1.5 sm:space-y-2">${optionsHTML}</div>
+                `;
+
+                reviewContainer.appendChild(card);
+            });
+        }
+
+        function restartQuiz() {
+            currentQuestionIndex = 0;
+            userAnswers = new Array(quizData[currentCategory].questions.length).fill(null);
+            score = 0;
+
+            resultScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            quizScreen.classList.add('fade-in');
+
+            startTimer(quizData[currentCategory].timeLimit);
+            loadQuestion();
+        }
+
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (quizScreen.classList.contains('hidden')) return;
+
+            if (e.key >= '1' && e.key <= '4') {
+                selectOption(parseInt(e.key) - 1);
+            } else if (e.key === 'ArrowRight' || e.key === 'Enter') {
+                if (!nextBtn.disabled) nextQuestion();
+            } else if (e.key === 'ArrowLeft') {
+                if (!prevBtn.disabled) prevQuestion();
+            }
+        });
+
+        // Set current year in footer
+        document.getElementById('footerYear').textContent = new Date().getFullYear();
+    </script>
+</body>
+</html>
